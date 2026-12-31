@@ -1,0 +1,32 @@
+{
+  "name": "homeops-backend",
+  "version": "1.0.0",
+  "description": "HomeOps Application Backend - Production Auth & Core Household Management",
+  "main": "src/server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test:db": "node src/config/database.js",
+    "db:init": "node src/config/initDb.js",
+    "test": "node tests/auth-and-household.test.js",
+    "test:household": "node tests/phase4-household.test.js",
+    "test:appliance": "node tests/phase5-appliances.test.js",
+    "test:document": "node tests/phase6-documents.test.js",
+    "test:finance": "node tests/phase7-finances.test.js",
+    "test:maintenance": "node tests/phase8-maintenance.test.js",
+    "test:tasks": "node tests/phase9-tasks.test.js",
+    "test:e2e": "node tests/phase10-e2e.test.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^2.5.0",
+    "mysql2": "^3.12.0"
+  }
+}

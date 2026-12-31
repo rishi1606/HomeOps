@@ -1,0 +1,54 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Python Virtual Environments & Cache
+.venv/
+venv/
+env/
+ENV/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Environment Variables
+.env
+.env.local
+.env.*.local
+*.env
+!*.env.example
+
+# Production & Build outputs
+dist/
+build/
+out/
+.next/
+*.tsbuildinfo
+
+# Uploaded & Temporary Files
+uploads/
+storage/
+*.sqlite
+*.sqlite3
+*.db
+data/
+qdrant_storage/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# IDE & OS Files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
