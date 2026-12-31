@@ -578,7 +578,10 @@ export const initDatabaseSchema = async () => {
     if (cols.length === 0) {
       await connection.query(`
         ALTER TABLE appliance_service_history
-        ADD COLUMN repair_request_id BIGINT UNSIGNED NULL,
+        ADD COLUMN repair_request_id BIGINT UNSIGNED NULL;
+      `);
+      await connection.query(`
+        ALTER TABLE appliance_service_history
         ADD INDEX idx_service_repair_request (repair_request_id);
       `);
     }

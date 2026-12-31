@@ -2,16 +2,70 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import bcrypt from 'bcryptjs';
 import { pool } from '../src/config/database.js';
+import { initDatabaseSchema } from '../src/config/initDb.js';
 import { STORAGE_ROOT } from '../src/services/storage.service.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const HOUSEHOLD_ID = 3; // Nayana Niwas 304
-const RISHI_ID = '17d72ab3-e6df-4e62-a7a3-1afac9eac209'; // owner
-const RAJ_ID = '90241313-90b3-44d3-959b-2f8fb60e3977';   // admin
-const DARSH_ID = 'b6639a95-06f7-47eb-b8dc-4ede3b75e36f'; // member
+let HOUSEHOLD_ID = 3; // Nayana Niwas 304
+let RISHI_ID = '17d72ab3-e6df-4e62-a7a3-1afac9eac209'; // owner
+let RAJ_ID = '90241313-90b3-44d3-959b-2f8fb60e3977';   // admin
+let DARSH_ID = 'b6639a95-06f7-47eb-b8dc-4ede3b75e36f'; // member
+
+const DEMO_PASSWORD = process.env.DEMO_USER_PASSWORD || 'HomeOps@2026';
+
+async function ensureDemoUser(defaultId, name, email, passwordHash) {
+  const [existing] = await pool.execute('SELECT id FROM users WHERE email = ? LIMIT 1', [email]);
+  if (existing.length > 0) return existing[0].id;
+
+  await pool.execute(
+    'INSERT INTO users (id, name, email, password_hash, is_active, email_verified_at) VALUES (?, ?, ?, ?, TRUE, NOW())',
+    [defaultId, name, email, passwordHash]
+  );
+  return defaultId;
+}
+
+async function ensureUsersAndHousehold() {
+  const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
+  RISHI_ID = await ensureDemoUser(RISHI_ID, 'Rishi', 'sr4rishi@gmail.com', passwordHash);
+  RAJ_ID = await ensureDemoUser(RAJ_ID, 'Raj Shah', 'raj@homeops.dev', passwordHash);
+  DARSH_ID = await ensureDemoUser(DARSH_ID, 'Darsh', 'darsh@homeops.dev', passwordHash);
+
+  const [hhRows] = await pool.execute(
+    'SELECT id FROM households WHERE name = ? LIMIT 1',
+    ['Nayana Niwas 304']
+  );
+  if (hhRows.length > 0) {
+    HOUSEHOLD_ID = Number(hhRows[0].id);
+  } else {
+    const [ins] = await pool.execute(
+      `INSERT INTO households (name, address, timezone, created_by)
+       VALUES (?, ?, 'Asia/Kolkata', ?)`,
+      ['Nayana Niwas 304', 'Flat 304, Nayana Niwas, Pune', RISHI_ID]
+    );
+    HOUSEHOLD_ID = Number(ins.insertId);
+  }
+
+  for (const [uid, role] of [
+    [RISHI_ID, 'owner'],
+    [RAJ_ID, 'admin'],
+    [DARSH_ID, 'member']
+  ]) {
+    const [mem] = await pool.execute(
+      'SELECT id FROM household_members WHERE household_id = ? AND user_id = ? LIMIT 1',
+      [HOUSEHOLD_ID, uid]
+    );
+    if (mem.length === 0) {
+      await pool.execute(
+        'INSERT INTO household_members (household_id, user_id, role) VALUES (?, ?, ?)',
+        [HOUSEHOLD_ID, uid, role]
+      );
+    }
+  }
+}
 
 /**
  * Generates a valid single-page PDF-1.4 buffer containing readable text lines
@@ -168,7 +222,9 @@ async function ensureDocument(doc) {
 }
 
 async function main() {
-  console.log('[Seed] Populating rich realistic data for Nayana Niwas 304 (Household 3)...');
+  await initDatabaseSchema();
+  await ensureUsersAndHousehold();
+  console.log(`[Seed] Populating rich realistic data for Nayana Niwas 304 (Household ${HOUSEHOLD_ID})...`);
   const appCatMap = await getCategoryMap('appliance_categories');
   const billCatMap = await getCategoryMap('bill_categories');
   const expCatMap = await getCategoryMap('expense_categories');
@@ -956,21 +1012,21 @@ async function main() {
   // Summary counts
   const counts = {};
   for (const [label, sql] of [
-    ['appliances', 'SELECT COUNT(*) c FROM appliances WHERE household_id = 3'],
-    ['warranties', 'SELECT COUNT(*) c FROM appliance_warranties w INNER JOIN appliances a ON w.appliance_id = a.id WHERE a.household_id = 3'],
-    ['service_history', 'SELECT COUNT(*) c FROM appliance_service_history s INNER JOIN appliances a ON s.appliance_id = a.id WHERE a.household_id = 3'],
-    ['documents', 'SELECT COUNT(*) c FROM documents WHERE household_id = 3'],
-    ['bills', 'SELECT COUNT(*) c FROM bills WHERE household_id = 3'],
-    ['expenses', 'SELECT COUNT(*) c FROM household_expenses WHERE household_id = 3'],
-    ['subscriptions', 'SELECT COUNT(*) c FROM subscriptions WHERE household_id = 3'],
-    ['service_providers', 'SELECT COUNT(*) c FROM service_providers WHERE household_id = 3'],
-    ['maintenance_schedules', 'SELECT COUNT(*) c FROM maintenance_schedules WHERE household_id = 3'],
-    ['maintenance_tasks', 'SELECT COUNT(*) c FROM maintenance_tasks WHERE household_id = 3'],
-    ['repair_requests', 'SELECT COUNT(*) c FROM repair_requests WHERE household_id = 3'],
-    ['household_tasks', 'SELECT COUNT(*) c FROM household_tasks WHERE household_id = 3'],
-    ['reminders', 'SELECT COUNT(*) c FROM reminders WHERE household_id = 3']
+    ['appliances', 'SELECT COUNT(*) c FROM appliances WHERE household_id = ?'],
+    ['warranties', 'SELECT COUNT(*) c FROM appliance_warranties w INNER JOIN appliances a ON w.appliance_id = a.id WHERE a.household_id = ?'],
+    ['service_history', 'SELECT COUNT(*) c FROM appliance_service_history s INNER JOIN appliances a ON s.appliance_id = a.id WHERE a.household_id = ?'],
+    ['documents', 'SELECT COUNT(*) c FROM documents WHERE household_id = ?'],
+    ['bills', 'SELECT COUNT(*) c FROM bills WHERE household_id = ?'],
+    ['expenses', 'SELECT COUNT(*) c FROM household_expenses WHERE household_id = ?'],
+    ['subscriptions', 'SELECT COUNT(*) c FROM subscriptions WHERE household_id = ?'],
+    ['service_providers', 'SELECT COUNT(*) c FROM service_providers WHERE household_id = ?'],
+    ['maintenance_schedules', 'SELECT COUNT(*) c FROM maintenance_schedules WHERE household_id = ?'],
+    ['maintenance_tasks', 'SELECT COUNT(*) c FROM maintenance_tasks WHERE household_id = ?'],
+    ['repair_requests', 'SELECT COUNT(*) c FROM repair_requests WHERE household_id = ?'],
+    ['household_tasks', 'SELECT COUNT(*) c FROM household_tasks WHERE household_id = ?'],
+    ['reminders', 'SELECT COUNT(*) c FROM reminders WHERE household_id = ?']
   ]) {
-    const [r] = await pool.execute(sql);
+    const [r] = await pool.execute(sql, [HOUSEHOLD_ID]);
     counts[label] = Number(r[0].c);
   }
 
