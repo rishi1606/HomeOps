@@ -153,11 +153,14 @@ class DocumentRAGService:
 
     def get_client(self) -> AsyncQdrantClient:
         if self.client is None:
-            self.client = AsyncQdrantClient(
-                url=settings.QDRANT_URL,
-                api_key=settings.QDRANT_API_KEY or None,
-                timeout=5.0,
-            )
+            if settings.QDRANT_PATH and (not settings.QDRANT_API_KEY):
+                self.client = AsyncQdrantClient(path=settings.QDRANT_PATH)
+            else:
+                self.client = AsyncQdrantClient(
+                    url=settings.QDRANT_URL,
+                    api_key=settings.QDRANT_API_KEY or None,
+                    timeout=5.0,
+                )
         return self.client
 
     async def ensure_collection(self) -> None:
@@ -453,16 +456,18 @@ class DocumentRAGService:
                     timeout=1.5,
                 )
                 count = int(info.points_count or 0)
+            target = settings.QDRANT_PATH if (settings.QDRANT_PATH and not settings.QDRANT_API_KEY) else settings.QDRANT_URL
             return {
                 "connected": True,
-                "url": settings.QDRANT_URL,
+                "url": target,
                 "collection": settings.QDRANT_COLLECTION,
                 "indexed_chunks": count,
             }
         except Exception as exc:
+            target = settings.QDRANT_PATH if (settings.QDRANT_PATH and not settings.QDRANT_API_KEY) else settings.QDRANT_URL
             return {
                 "connected": False,
-                "url": settings.QDRANT_URL,
+                "url": target,
                 "error": str(exc) or type(exc).__name__,
             }
 

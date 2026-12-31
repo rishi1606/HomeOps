@@ -60,6 +60,7 @@ class Settings(BaseSettings):
     # ========================================================
     QDRANT_URL: str = "http://localhost:6333"
     QDRANT_API_KEY: str | None = None
+    QDRANT_PATH: str | None = None  # Optional embedded disk path (e.g. /app/qdrant_storage)
     QDRANT_COLLECTION: str = "homeops_documents"
     RAG_CHUNK_SIZE: int = 700
     RAG_CHUNK_OVERLAP: int = 120
