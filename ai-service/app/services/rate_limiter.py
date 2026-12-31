@@ -3,6 +3,7 @@ from typing import Any
 import redis.asyncio as redis
 from fastapi import HTTPException, status
 from app.core.config import settings
+from app.core.redis_client import create_redis_client
 
 logger = logging.getLogger("homeops.rate_limiter")
 
@@ -25,15 +26,7 @@ class RateLimiter:
     def get_client(self) -> redis.Redis:
         """Lazy initialization of the Redis connection pool."""
         if self.client is None:
-            self.client = redis.Redis(
-                host=settings.REDIS_HOST,
-                port=settings.REDIS_PORT,
-                db=settings.REDIS_DB,
-                password=settings.REDIS_PASSWORD,
-                decode_responses=True,
-                socket_timeout=2.0,  # 2 second timeout so slow Redis doesn't hang requests
-                socket_connect_timeout=2.0
-            )
+            self.client = create_redis_client()
         return self.client
 
     async def check_rate_limit(self, user_id: str, household_id: str) -> None:

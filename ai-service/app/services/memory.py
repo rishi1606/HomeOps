@@ -7,6 +7,7 @@ import redis.asyncio as redis
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 
 from app.core.config import settings
+from app.core.redis_client import create_redis_client
 
 logger = logging.getLogger("homeops.memory")
 
@@ -24,15 +25,7 @@ class ConversationMemoryService:
 
     def get_client(self) -> redis.Redis:
         if self.client is None:
-            self.client = redis.Redis(
-                host=settings.REDIS_HOST,
-                port=settings.REDIS_PORT,
-                db=settings.REDIS_DB,
-                password=settings.REDIS_PASSWORD,
-                decode_responses=True,
-                socket_timeout=2.0,
-                socket_connect_timeout=2.0,
-            )
+            self.client = create_redis_client()
         return self.client
 
     @staticmethod

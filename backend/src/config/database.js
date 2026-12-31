@@ -30,7 +30,17 @@ const dbConfig = {
   connectionLimit: parseInt(process.env.MYSQL_CONNECTION_LIMIT || '10', 10),
   queueLimit: 0,
   enableKeepAlive: true,
-  keepAliveInitialDelay: 0
+  keepAliveInitialDelay: 0,
+  ...(process.env.MYSQL_SSL === 'true'
+    ? {
+        ssl: {
+          rejectUnauthorized: process.env.MYSQL_SSL_REJECT_UNAUTHORIZED !== 'false',
+          ...(process.env.MYSQL_SSL_CA
+            ? { ca: process.env.MYSQL_SSL_CA.replace(/\\n/g, '\n') }
+            : {})
+        }
+      }
+    : {})
 };
 
 // Create the reusable connection pool

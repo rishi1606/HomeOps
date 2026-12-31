@@ -153,7 +153,11 @@ class DocumentRAGService:
 
     def get_client(self) -> AsyncQdrantClient:
         if self.client is None:
-            self.client = AsyncQdrantClient(url=settings.QDRANT_URL, timeout=5.0)
+            self.client = AsyncQdrantClient(
+                url=settings.QDRANT_URL,
+                api_key=settings.QDRANT_API_KEY or None,
+                timeout=5.0,
+            )
         return self.client
 
     async def ensure_collection(self) -> None:
@@ -175,6 +179,20 @@ class DocumentRAGService:
                 },
             )
             logger.info("Created Qdrant collection '%s'", settings.QDRANT_COLLECTION)
+        # Ensure payload indexes exist for strict cloud filtering (Qdrant Cloud)
+        for field_name, schema_type in (
+            ("household_id", models.PayloadSchemaType.KEYWORD),
+            ("document_id", models.PayloadSchemaType.INTEGER),
+            ("appliance_id", models.PayloadSchemaType.INTEGER),
+        ):
+            try:
+                await client.create_payload_index(
+                    collection_name=settings.QDRANT_COLLECTION,
+                    field_name=field_name,
+                    field_schema=schema_type,
+                )
+            except Exception:
+                pass
         self._collection_ready = True
 
     async def _download_document_bytes(self, household_id: str, document_id: int) -> bytes | None:

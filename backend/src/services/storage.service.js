@@ -10,8 +10,9 @@ const __dirname = path.dirname(__filename);
 // Base directory for HomeOps backend
 const BACKEND_ROOT = path.resolve(__dirname, '../../');
 
-// Configurable storage root
-const rawStoragePath = process.env.DOCUMENT_STORAGE_PATH || 'storage/documents';
+// Configurable storage root (use /tmp on read-only serverless platforms like Vercel)
+const rawStoragePath = process.env.DOCUMENT_STORAGE_PATH
+  || (process.env.VERCEL ? '/tmp/homeops-documents' : 'storage/documents');
 export const STORAGE_ROOT = path.isAbsolute(rawStoragePath)
   ? rawStoragePath
   : path.resolve(BACKEND_ROOT, rawStoragePath);

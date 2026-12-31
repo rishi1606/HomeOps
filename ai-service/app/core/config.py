@@ -15,11 +15,13 @@ class Settings(BaseSettings):
     # Service-to-Service Authentication
     AI_SERVICE_SECRET: str = "homeops_ai_secret_super_secure_key_2026_service"
 
-    # Redis Configuration
+    # Redis Configuration (supports local host/port or cloud REDIS_URL e.g. Upstash rediss://)
+    REDIS_URL: str | None = None
     REDIS_HOST: str = "localhost"
     REDIS_PORT: int = 6380
     REDIS_DB: int = 0
     REDIS_PASSWORD: str | None = None
+    REDIS_SSL: bool = False
 
     # Rate Limiting
     RATE_LIMIT_USER_PER_MINUTE: int = 20
@@ -57,6 +59,7 @@ class Settings(BaseSettings):
     # Qdrant Vector Store & PDF RAG Configuration
     # ========================================================
     QDRANT_URL: str = "http://localhost:6333"
+    QDRANT_API_KEY: str | None = None
     QDRANT_COLLECTION: str = "homeops_documents"
     RAG_CHUNK_SIZE: int = 700
     RAG_CHUNK_OVERLAP: int = 120
