@@ -1,7 +1,45 @@
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
 
+const ACCESS_TOKEN_KEY = 'homeops_access_token';
+const REFRESH_TOKEN_KEY = 'homeops_refresh_token';
+
+const getStoredToken = (key) => {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
+  } catch {
+    return null;
+  }
+};
+
+const setAuthTokens = (data) => {
+  try {
+    if (typeof localStorage === 'undefined' || !data) return;
+    if (data.accessToken) localStorage.setItem(ACCESS_TOKEN_KEY, data.accessToken);
+    if (data.refreshToken) localStorage.setItem(REFRESH_TOKEN_KEY, data.refreshToken);
+  } catch {
+    // Ignore storage quota / privacy mode errors
+  }
+};
+
+const clearAuthTokens = () => {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.removeItem(ACCESS_TOKEN_KEY);
+    localStorage.removeItem(REFRESH_TOKEN_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+};
+
+const buildAuthHeaders = (extraHeaders = {}) => {
+  const token = getStoredToken(ACCESS_TOKEN_KEY);
+  return token && !extraHeaders.Authorization
+    ? { ...extraHeaders, Authorization: `Bearer ${token}` }
+    : { ...extraHeaders };
+};
+
 /**
- * Universal fetch wrapper with credentials (cookies) included.
+ * Universal fetch wrapper with credentials (cookies) and Bearer token fallback included.
  * Automatically attempts token refresh on 401 expiration.
  */
 let isRefreshing = false;
@@ -25,13 +63,13 @@ export const apiRequest = async (endpoint, options = {}) => {
 
   const headers = {
     ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
-    ...(options.headers || {})
+    ...buildAuthHeaders(options.headers || {})
   };
 
   const config = {
     ...options,
     headers,
-    credentials: 'include' // Crucial: sends HTTP-only cookies
+    credentials: 'include' // Sends HTTP-only cookies when same-site/allowed
   };
 
   if (options.body && typeof options.body === 'object' && !isFormData) {
@@ -46,22 +84,34 @@ export const apiRequest = async (endpoint, options = {}) => {
       if (!isRefreshing) {
         isRefreshing = true;
         try {
+          const storedRefresh = getStoredToken(REFRESH_TOKEN_KEY);
           const refreshRes = await fetch(`${API_BASE_URL}/auth/refresh`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            credentials: 'include'
+            credentials: 'include',
+            ...(storedRefresh ? { body: JSON.stringify({ refreshToken: storedRefresh }) } : {})
           });
 
           if (refreshRes.ok) {
-            processQueue(null);
+            const refreshData = await refreshRes.json().catch(() => ({}));
+            if (refreshData?.data) setAuthTokens(refreshData.data);
+            processQueue(null, refreshData?.data?.accessToken || null);
             isRefreshing = false;
-            // Retry original request
-            response = await fetch(url, config);
+            // Retry original request with refreshed Bearer token
+            response = await fetch(url, {
+              ...config,
+              headers: {
+                ...config.headers,
+                ...buildAuthHeaders()
+              }
+            });
           } else {
+            clearAuthTokens();
             processQueue(new Error('Refresh failed'), null);
             isRefreshing = false;
           }
         } catch (refreshErr) {
+          clearAuthTokens();
           processQueue(refreshErr, null);
           isRefreshing = false;
         }
@@ -70,7 +120,13 @@ export const apiRequest = async (endpoint, options = {}) => {
         await new Promise((resolve, reject) => {
           failedQueue.push({ resolve, reject });
         });
-        response = await fetch(url, config);
+        response = await fetch(url, {
+          ...config,
+          headers: {
+            ...config.headers,
+            ...buildAuthHeaders()
+          }
+        });
       }
     }
 
@@ -85,10 +141,34 @@ export const apiRequest = async (endpoint, options = {}) => {
 };
 
 export const authApi = {
-  register: (userData) => apiRequest('/auth/register', { method: 'POST', body: userData }),
-  login: (credentials) => apiRequest('/auth/login', { method: 'POST', body: credentials }),
-  logout: () => apiRequest('/auth/logout', { method: 'POST' }),
-  logoutAll: () => apiRequest('/auth/logout-all', { method: 'POST' }),
+  register: async (userData) => {
+    const res = await apiRequest('/auth/register', { method: 'POST', body: userData });
+    if (res?.data) setAuthTokens(res.data);
+    return res;
+  },
+  login: async (credentials) => {
+    const res = await apiRequest('/auth/login', { method: 'POST', body: credentials });
+    if (res?.data) setAuthTokens(res.data);
+    return res;
+  },
+  logout: async () => {
+    const storedRefresh = getStoredToken(REFRESH_TOKEN_KEY);
+    try {
+      return await apiRequest('/auth/logout', {
+        method: 'POST',
+        ...(storedRefresh ? { body: { refreshToken: storedRefresh } } : {})
+      });
+    } finally {
+      clearAuthTokens();
+    }
+  },
+  logoutAll: async () => {
+    try {
+      return await apiRequest('/auth/logout-all', { method: 'POST' });
+    } finally {
+      clearAuthTokens();
+    }
+  },
   getMe: () => apiRequest('/auth/me', { method: 'GET' }),
   forgotPassword: (email) => apiRequest('/auth/forgot-password', { method: 'POST', body: { email } }),
   resetPassword: (data) => apiRequest('/auth/reset-password', { method: 'POST', body: data }),
@@ -184,7 +264,8 @@ export const documentApi = {
 
   downloadFile: async (householdId, documentId, originalFilename) => {
     const res = await fetch(`${API_BASE_URL}/households/${householdId}/documents/${documentId}/download`, {
-      credentials: 'include'
+      credentials: 'include',
+      headers: buildAuthHeaders()
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({ message: 'Download failed' }));
@@ -203,7 +284,8 @@ export const documentApi = {
 
   fetchPreviewBlobUrl: async (householdId, documentId) => {
     const res = await fetch(`${API_BASE_URL}/households/${householdId}/documents/${documentId}/preview`, {
-      credentials: 'include'
+      credentials: 'include',
+      headers: buildAuthHeaders()
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({ message: 'Preview failed' }));

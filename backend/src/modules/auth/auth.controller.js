@@ -95,7 +95,8 @@ export const register = async (req, res) => {
           name: name.trim(),
           email: normalizedEmail
         },
-        accessToken
+        accessToken,
+        refreshToken
       }
     });
   } catch (error) {
@@ -191,7 +192,8 @@ export const login = async (req, res) => {
           name: user.name,
           email: user.email
         },
-        accessToken
+        accessToken,
+        refreshToken
       }
     });
   } catch (error) {
@@ -297,7 +299,8 @@ export const refresh = async (req, res) => {
       success: true,
       message: 'Token refreshed successfully',
       data: {
-        accessToken: newAccessToken
+        accessToken: newAccessToken,
+        refreshToken: newRefreshToken
       }
     });
   } catch (error) {
