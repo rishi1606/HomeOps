@@ -119,26 +119,27 @@ class AIMonitoringService:
                 pipe.ltrim(LATENCIES_LIST_KEY, 0, MAX_LATENCY_SAMPLES - 1)
                 pipe.lpush(AUDIT_EVENTS_KEY, json.dumps(audit_entry))
                 pipe.ltrim(AUDIT_EVENTS_KEY, 0, MAX_AUDIT_EVENTS - 1)
-                await asyncio.wait_for(pipe.execute(), timeout=1.5)
+                await asyncio.wait_for(pipe.execute(), timeout=5.0)
         except Exception as exc:
             logger.warning("Monitoring Redis write failed (using in-memory mirror): %s", str(exc))
 
     async def _probe_redis(self) -> dict[str, Any]:
         start = time.perf_counter()
+        target_port = 6379 if (settings.REDIS_URL or "").strip() else settings.REDIS_PORT
         try:
-            await asyncio.wait_for(self.get_client().ping(), timeout=1.5)
+            await asyncio.wait_for(self.get_client().ping(), timeout=5.0)
             return {
                 "connected": True,
                 "latency_ms": round((time.perf_counter() - start) * 1000, 2),
-                "port": settings.REDIS_PORT,
+                "port": target_port,
             }
         except Exception as exc:
-            return {"connected": False, "error": str(exc) or type(exc).__name__, "port": settings.REDIS_PORT}
+            return {"connected": False, "error": str(exc) or type(exc).__name__, "port": target_port}
 
     async def _probe_node_backend(self) -> dict[str, Any]:
         node_start = time.perf_counter()
         try:
-            async with httpx.AsyncClient(timeout=1.5) as client:
+            async with httpx.AsyncClient(timeout=5.0) as client:
                 resp = await client.get(f"{settings.NODE_BACKEND_URL.rstrip('/')}/api/health")
                 return {
                     "connected": resp.status_code == 200,
@@ -192,7 +193,7 @@ class AIMonitoringService:
                     r.lrange(LATENCIES_LIST_KEY, 0, MAX_LATENCY_SAMPLES - 1),
                     r.lrange(AUDIT_EVENTS_KEY, 0, MAX_AUDIT_EVENTS - 1),
                 ),
-                timeout=1.5,
+                timeout=5.0,
             )
             counters = {k: int(v) for k, v in raw_counters.items()}
             latencies = [float(x) for x in raw_latencies]

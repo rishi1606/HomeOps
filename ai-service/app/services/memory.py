@@ -47,7 +47,7 @@ class ConversationMemoryService:
 
         key = self._build_key(household_id, user_id, conversation_id)
         try:
-            raw = await asyncio.wait_for(self.get_client().get(key), timeout=1.5)
+            raw = await asyncio.wait_for(self.get_client().get(key), timeout=5.0)
             if not raw:
                 return {"messages": [], "last_appliance": None, "last_diagnosis": None}
 
@@ -90,7 +90,7 @@ class ConversationMemoryService:
         key = self._build_key(household_id, user_id, conversation_id)
         try:
             r = self.get_client()
-            raw = await asyncio.wait_for(r.get(key), timeout=1.5)
+            raw = await asyncio.wait_for(r.get(key), timeout=5.0)
             payload = json.loads(raw) if raw else {"turns": []}
 
             turns: list[dict[str, Any]] = payload.get("turns", [])
@@ -117,7 +117,7 @@ class ConversationMemoryService:
                     json.dumps(payload),
                     ex=settings.CONVERSATION_MEMORY_TTL_SECONDS,
                 ),
-                timeout=1.5,
+                timeout=5.0,
             )
         except (redis.RedisError, json.JSONDecodeError, TimeoutError, asyncio.TimeoutError, OSError) as exc:
             logger.warning("Could not persist conversation memory for %s: %s", key, str(exc))
@@ -131,7 +131,7 @@ class ConversationMemoryService:
         """Deletes stored conversation turns for a thread."""
         key = self._build_key(household_id, user_id, conversation_id)
         try:
-            await asyncio.wait_for(self.get_client().delete(key), timeout=1.5)
+            await asyncio.wait_for(self.get_client().delete(key), timeout=5.0)
             return True
         except (redis.RedisError, TimeoutError, asyncio.TimeoutError, OSError) as exc:
             logger.warning("Could not clear conversation memory for %s: %s", key, str(exc))

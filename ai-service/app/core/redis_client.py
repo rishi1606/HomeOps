@@ -7,12 +7,13 @@ def create_redis_client() -> redis.Redis:
     Creates an async Redis client supporting local Redis and TLS-enabled
     cloud providers (e.g. Upstash rediss:// URLs or REDIS_SSL=true).
     """
-    if settings.REDIS_URL:
+    redis_url = (settings.REDIS_URL or "").strip()
+    if redis_url:
         return redis.from_url(
-            settings.REDIS_URL,
+            redis_url,
             decode_responses=True,
-            socket_timeout=2.0,
-            socket_connect_timeout=2.0,
+            socket_timeout=5.0,
+            socket_connect_timeout=5.0,
         )
 
     return redis.Redis(
@@ -22,6 +23,6 @@ def create_redis_client() -> redis.Redis:
         password=settings.REDIS_PASSWORD,
         ssl=settings.REDIS_SSL,
         decode_responses=True,
-        socket_timeout=2.0,
-        socket_connect_timeout=2.0,
+        socket_timeout=5.0,
+        socket_connect_timeout=5.0,
     )
